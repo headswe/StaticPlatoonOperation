@@ -1,6 +1,18 @@
 // HVT mission start (_this = spo_namespace). Officer plus bodyguards in a building, an empty car parked nearby.
 ([spo_centerPos, spo_objective_radius] call spo_fnc_nearBuildings) params ["_buildings"];
+// building positions with a static weapon or vehicle on them would put the HVT inside it
+private _blocked = {
+	params ["_pos"];
+	(nearestObjects [_pos, ["StaticWeapon", "LandVehicle"], 2]) isNotEqualTo []
+};
+_buildings = _buildings apply {[(_x # 0) select {!([_x] call _blocked)}, _x # 1]};
 _buildings = _buildings select {count (_x # 0) >= 4};
+// an officer sits in a house, not in a bunker, tower or shelter on the perimeter
+private _houses = _buildings select {
+	private _b = _x # 1;
+	["BagBunker_base_F", "Fortress", "Shelter_base_F", "Cargo_Tower_base_F", "Cargo_Patrol_base_F"] findIf {_b isKindOf _x} == -1
+};
+if (_houses isNotEqualTo []) then { _buildings = _houses; };
 // prefer a building the regular garrison left empty
 private _empty = _buildings select {isNull ((_x # 1) getVariable ["spo_garrison_group", grpNull])};
 if (_empty isNotEqualTo []) then { _buildings = _empty; };
