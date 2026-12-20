@@ -2,6 +2,8 @@ params ['_centerPos'];
 // only admins may move the objective, and only before the AI has been spawned
 if (!(call spo_fnc_isAdminCaller) || {spo_aiSpawned}) exitWith {};
 _centerPos set [2,0];
+// one click can arrive twice (dialog map and main map handlers); a repeat would restart the road scouting
+if (!isNil "spo_centerPos" && {(spo_centerPos distance2D _centerPos) < 1}) exitWith {};
 // Assault Marker. Local setters, then one global setMarkerColor syncs each marker.
 deleteMarker "assaultObjective";
 private _mkr = createMarker ["assaultObjective",_centerPos];

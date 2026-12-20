@@ -89,15 +89,20 @@ spo_patrol_groups = [];
 private _directions = [0, 90, 180, 270];
 [_directions, true] call CBA_fnc_shuffle;
 {
+	// guard posts come out of the same budget as the patrols, so the total matches what the setup dialog shows
+	if (spo_ai_initialManpower < 3) then { continue; };
 	private _places = selectBestPlaces [(getMarkerPos spo_perimeter_mkrName) getPos [spo_objective_radius + (random 100), _x], 100, "(0 - waterDepth) * (5 + hills)", 1, 1];
 	if (_places isEqualTo []) then { continue; };
-	[(_places # 0) # 0] call spo_fnc_createGuardPoint;
+	private _guardGrp = [(_places # 0) # 0, (round random [3,6,8]) min spo_ai_initialManpower] call spo_fnc_createGuardPoint;
+	spo_ai_initialManpower = spo_ai_initialManpower - count units _guardGrp;
 } forEach _directions;
 
 private _patrolPoints = [];
 // patrol time
 while {spo_ai_initialManpower > 0} do {
-	private _numberOfMen = (random [4,5,6]) min (spo_ai_initialManpower);
+	// whole men only (createSquad rounds a fraction up), and fold a leftover of 1-2 men into this patrol
+	private _numberOfMen = (round random [4,5,6]) min spo_ai_initialManpower;
+	if (spo_ai_initialManpower - _numberOfMen < 3) then { _numberOfMen = spo_ai_initialManpower; };
     private _spawnPos = [];
     private _validPoses = selectBestPlaces [getMarkerPos spo_perimeter_mkrName, spo_perimeter_radius, "(0 - (waterDepth))", 1, 20];
     private _index = _validPoses findIf {
@@ -119,6 +124,7 @@ if(spo_vehicleFaction != '') then {
 			private _createdVeh = [spo_centerPos, 'combat'] call spo_fnc_createVehicle;
 			if (isNull _createdVeh) then { continue; };
 			[group (effectiveCommander _createdVeh), spo_centerPos, 1, 4, spo_objective_radius, true] call spo_fnc_patrol;
+			[_createdVeh] call spo_fnc_vehicleWatchdog;
 			spo_patrol_groups pushBack (group (effectiveCommander _createdVeh));
 		} else {
 			private _firstPos = selectRandom spo_reinforcement_locations;
@@ -135,6 +141,7 @@ if(spo_vehicleFaction != '') then {
 			_wp = [group (effectiveCommander _createdVeh), _firstPos, 0, "CYCLE"] call CBA_fnc_addWaypoint;
 			_wp setWaypointCompletionRadius 150;
 			_wp setWaypointTimeout [3,6,8];
+			[_createdVeh] call spo_fnc_vehicleWatchdog;
 			spo_patrol_groups pushBack (group (effectiveCommander _createdVeh));
 		}
 	};
