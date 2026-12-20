@@ -1,6 +1,30 @@
 // HVT mission start (_this = spo_namespace). Officer plus bodyguards in a building, an empty car parked nearby.
 ([spo_centerPos, spo_objective_radius] call spo_fnc_nearBuildings) params ["_buildings"];
-_buildings = _buildings select {count (_x # 0) >= 4};
+// building positions with a static weapon or vehicle on them would put the HVT inside it
+private _blocked = {
+	params ["_pos"];
+	(nearestObjects [_pos, ["StaticWeapon", "LandVehicle"], 2]) isNotEqualTo []
+};
+// a position is indoors if the building itself is above it, so the HVT is not put on a roof or an open tower
+private _covered = {
+	params ["_pos", "_bld"];
+	private _asl = AGLToASL _pos;
+	(lineIntersectsSurfaces [_asl vectorAdd [0, 0, 1], _asl vectorAdd [0, 0, 25], objNull, objNull, false, -1, "GEOM", "NONE"])
+		findIf {_x # 2 == _bld || {_x # 3 == _bld}} != -1
+};
+_buildings = _buildings apply {[(_x # 0) select {!([_x] call _blocked)}, _x # 1]};
+_buildings = _buildings select {
+	private _bld = _x # 1;
+	count (_x # 0) >= 4 && {(_x # 0) findIf {[_x, _bld] call _covered} != -1}
+};
+// an officer sits in a house, not in a bunker, tower or shelter on the perimeter.
+// Terrain fortifications often use other classes, so a building with a static weapon on or by it counts as one too.
+private _houses = _buildings select {
+	private _b = _x # 1;
+	["BagBunker_base_F", "Fortress", "Shelter_base_F", "Cargo_Tower_base_F", "Cargo_Patrol_base_F"] findIf {_b isKindOf _x} == -1 &&
+	{(nearestObjects [_b, ["StaticWeapon"], ((boundingBoxReal _b) # 2) max 5]) isEqualTo []}
+};
+if (_houses isNotEqualTo []) then { _buildings = _houses; };
 // prefer a building the regular garrison left empty
 private _empty = _buildings select {isNull ((_x # 1) getVariable ["spo_garrison_group", grpNull])};
 if (_empty isNotEqualTo []) then { _buildings = _empty; };
@@ -19,6 +43,12 @@ if (_buildings isEqualTo []) then {
 };
 if (_poses isEqualTo []) then { _poses = [getPos _building]; };
 [_poses, true] call CBA_fnc_shuffle;
+// the HVT takes an indoor position, the bodyguards the rest
+private _indoor = _poses findIf {[_x, _building] call _covered};
+if (_indoor > 0) then {
+	private _hvtPos = _poses deleteAt _indoor;
+	_poses = [_hvtPos] + _poses;
+};
 
 private _grp = createGroup [east, true];
 _grp setBehaviour "SAFE";
@@ -62,8 +92,8 @@ private _exits = spo_reinforcement_locations apply {[_x distance2D _building, _x
 _exits sort false;
 private _escapePos = if (_exits isEqualTo []) then { spo_centerPos getPos [spo_perimeter_radius + 300, random 360] } else { (_exits # 0) # 1 };
 
-// players get a rough area, not the exact building
-private _taskPos = (getPos _building) getPos [random 60, random 360];
+// players get the objective zone, not the building
+private _taskPos = spo_centerPos;
 private _task = [blufor, "spo_hvt_task", ["Capture the enemy commander and bring him out of the area (the blue ring). Killing him is acceptable but intel is lost. He will run for a vehicle if he hears you coming.", "Capture or kill the HVT", ""], _taskPos, "AUTOASSIGNED", 0, true, "kill"] call BIS_fnc_taskCreate;
 
 _this setVariable ["spo_hvt", _hvt];
