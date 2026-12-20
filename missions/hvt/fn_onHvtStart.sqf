@@ -7,10 +7,12 @@ private _blocked = {
 };
 _buildings = _buildings apply {[(_x # 0) select {!([_x] call _blocked)}, _x # 1]};
 _buildings = _buildings select {count (_x # 0) >= 4};
-// an officer sits in a house, not in a bunker, tower or shelter on the perimeter
+// an officer sits in a house, not in a bunker, tower or shelter on the perimeter.
+// Terrain fortifications often use other classes, so a building with a static weapon on or by it counts as one too.
 private _houses = _buildings select {
 	private _b = _x # 1;
-	["BagBunker_base_F", "Fortress", "Shelter_base_F", "Cargo_Tower_base_F", "Cargo_Patrol_base_F"] findIf {_b isKindOf _x} == -1
+	["BagBunker_base_F", "Fortress", "Shelter_base_F", "Cargo_Tower_base_F", "Cargo_Patrol_base_F"] findIf {_b isKindOf _x} == -1 &&
+	{(nearestObjects [_b, ["StaticWeapon"], ((boundingBoxReal _b) # 2) max 5]) isEqualTo []}
 };
 if (_houses isNotEqualTo []) then { _buildings = _houses; };
 // prefer a building the regular garrison left empty
