@@ -74,8 +74,8 @@ private _exits = spo_reinforcement_locations apply {[_x distance2D _building, _x
 _exits sort false;
 private _escapePos = if (_exits isEqualTo []) then { spo_centerPos getPos [spo_perimeter_radius + 300, random 360] } else { (_exits # 0) # 1 };
 
-// players get a rough area, not the exact building
-private _taskPos = (getPos _building) getPos [random 60, random 360];
+// players get the objective zone, not the building
+private _taskPos = spo_centerPos;
 private _task = [blufor, "spo_hvt_task", ["Capture the enemy commander and bring him out of the area (the blue ring). Killing him is acceptable but intel is lost. He will run for a vehicle if he hears you coming.", "Capture or kill the HVT", ""], _taskPos, "AUTOASSIGNED", 0, true, "kill"] call BIS_fnc_taskCreate;
 
 _this setVariable ["spo_hvt", _hvt];
