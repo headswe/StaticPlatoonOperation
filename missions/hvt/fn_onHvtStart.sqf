@@ -5,8 +5,18 @@ private _blocked = {
 	params ["_pos"];
 	(nearestObjects [_pos, ["StaticWeapon", "LandVehicle"], 2]) isNotEqualTo []
 };
+// a position is indoors if the building itself is above it, so the HVT is not put on a roof or an open tower
+private _covered = {
+	params ["_pos", "_bld"];
+	private _asl = AGLToASL _pos;
+	(lineIntersectsSurfaces [_asl vectorAdd [0, 0, 1], _asl vectorAdd [0, 0, 25], objNull, objNull, false, -1, "GEOM", "NONE"])
+		findIf {_x # 2 == _bld || {_x # 3 == _bld}} != -1
+};
 _buildings = _buildings apply {[(_x # 0) select {!([_x] call _blocked)}, _x # 1]};
-_buildings = _buildings select {count (_x # 0) >= 4};
+_buildings = _buildings select {
+	private _bld = _x # 1;
+	count (_x # 0) >= 4 && {(_x # 0) findIf {[_x, _bld] call _covered} != -1}
+};
 // an officer sits in a house, not in a bunker, tower or shelter on the perimeter.
 // Terrain fortifications often use other classes, so a building with a static weapon on or by it counts as one too.
 private _houses = _buildings select {
@@ -33,6 +43,12 @@ if (_buildings isEqualTo []) then {
 };
 if (_poses isEqualTo []) then { _poses = [getPos _building]; };
 [_poses, true] call CBA_fnc_shuffle;
+// the HVT takes an indoor position, the bodyguards the rest
+private _indoor = _poses findIf {[_x, _building] call _covered};
+if (_indoor > 0) then {
+	private _hvtPos = _poses deleteAt _indoor;
+	_poses = [_hvtPos] + _poses;
+};
 
 private _grp = createGroup [east, true];
 _grp setBehaviour "SAFE";
